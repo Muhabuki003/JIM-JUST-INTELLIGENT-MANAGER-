@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JIM - Just Intelligent Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        h1, h2, h3, .brand-font { font-family: 'Space Grotesk', sans-serif; }
+        
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 25%, #f093fb 50%, #f5576c 75%, #4facfe 100%);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            min-height: 100vh;
+        }
+        
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        
+        .glass {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+        
+        .glass-card:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-5px);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+        }
+        
+        .task-item {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        
+        .task-item.completed {
+            opacity: 0.5;
+            text-decoration: line-through;
+        }
+        
+        .typing-cursor::after {
+            content: '|';
+            animation: blink 1s infinite;
+        }
+        
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+        
+        .save-indicator {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: rgba(34, 197, 94, 0.9);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            opacity: 0;
+            transform: translateY(-20px);
+            transition: all 0.3s ease;
+            z-index: 100;
+        }
+        
+        .save-indicator.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        .extracted-task {
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8) translateY(10px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        
+        .priority-high { border-left: 3px solid #ef4444; }
+        .priority-medium { border-left: 3px solid #eab308; }
+        .priority-low { border-left: 3px solid #22c55e; }
+        
+        .ai-processing {
+            background: linear-gradient(90deg, rgba(255,255,255,0.1) 25%, rgba(255,255,255,0.2) 50%, rgba(255,255,255,0.1) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.1); }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 4px; }
+
+        /* ── Name Prompt Overlay ── */
+        #name-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(10, 5, 30, 0.75);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+        #name-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+        .name-card {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 24px;
+            padding: 48px 40px 40px;
+            width: 90%;
+            max-width: 420px;
+            text-align: center;
+            box-shadow: 0 24px 80px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.06) inset;
+            animation: cardRise 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+        }
+        @keyframes cardRise {
+            from { opacity: 0; transform: translateY(40px) scale(0.95); }
+            to   { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .name-card .jim-logo {
+            width: 64px;
+            height: 64px;
+            background: linear-gradient(135deg, #4facfe 0%, #a78bfa 100%);
+            border-radius: 50%;
+            margin: 0 auto 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+            box-shadow: 0 0 32px rgba(79, 172, 254, 0.45);
+            animation: pulse-glow 2.5s ease-in-out infinite;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 32px rgba(79, 172, 254, 0.45); }
+            50%       { box-shadow: 0 0 52px rgba(167, 139, 250, 0.65); }
+        }
+        .name-card h2 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 22px;
+            font-weight: 700;
+            color: #fff;
+            margin-bottom: 8px;
+            letter-spacing: -0.3px;
+        }
+        .name-card p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.55);
+            margin-bottom: 28px;
+            line-height: 1.5;
+        }
+        #name-input {
+            width: 100%;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 12px;
+            padding: 14px 18px;
+            font-size: 16px;
+            color: #fff;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+            font-family: 'Inter', sans-serif;
+            text-align: center;
+            letter-spacing: 0.5px;
+            box-sizing: border-box;
+        }
+        #name-input::placeholder { color: rgba(255,255,255,0.3); }
+        #name-input:focus {
+            border-color: rgba(79, 172, 254, 0.7);
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.15);
+        }
+        #name-submit {
+            margin-top: 16px;
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, #4facfe 0%, #a78bfa 100%);
+            color: #fff;
+            font-size: 15px;
+            font-weight: 600;
+            font-family: 'Space Grotesk', sans-serif;
+            cursor: pointer;
+            letter-spacing: 0.3px;
+            transition: opacity 0.2s, transform 0.15s;
+        }
+        #name-submit:hover  { opacity: 0.9; transform: translateY(-1px); }
+        #name-submit:active { transform: translateY(0); }
+        .name-reset-btn {
+            margin-top: 12px;
+            background: none;
+            border: none;
+            color: rgba(255,255,255,0.3);
+            font-size: 12px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        .name-reset-btn:hover { color: rgba(255,255,255,0.6); }
+    </style>
+</head>
+<body class="text-white overflow-x-hidden">
+
+    <!-- ── Name Prompt Overlay ── -->
+    <div id="name-overlay">
+        <div class="name-card">
+            <div class="jim-logo">J</div>
+            <h2>Welcome to JIM</h2>
+            <p>What should JIM call you?<br>Your name will be remembered next time.</p>
+            <input id="name-input" type="text" placeholder="Enter your name…" maxlength="32" autocomplete="off" />
+            <button id="name-submit" onclick="saveName()">Let's go →</button>
+        </div>
+    </div>
+
+    <div id="save-indicator" class="save-indicator">
+        <i class="fas fa-check-circle mr-1"></i> Saved
+    </div>
+
+    <nav class="glass fixed w-full z-50 px-6 py-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="relative w-10 h-10">
+                    <div class="absolute inset-0 bg-white rounded-full opacity-20 animate-pulse"></div>
+                    <div class="absolute inset-2 bg-gradient-to-br from-cyan-400 to-blue-600 rounded-full flex items-center justify-center">
+                        <span class="brand-font font-bold text-lg">J</span>
+                    </div>
+                </div>
+                <span class="brand-font text-2xl font-bold tracking-tight">JIM</span>
+            </div>
+            
+            <div class="hidden md:flex space-x-8">
+                <button onclick="switchTab('dashboard')" class="nav-btn hover:text-cyan-300 transition-colors font-medium" data-tab="dashboard">Dashboard</button>
+                <button onclick="switchTab('tasks')" class="nav-btn hover:text-cyan-300 transition-colors font-medium" data-tab="tasks">Tasks</button>
+                <button onclick="switchTab('focus')" class="nav-btn hover:text-cyan-300 transition-colors font-medium" data-tab="focus">Focus</button>
+                <button onclick="switchTab('insights')" class="nav-btn hover:text-cyan-300 transition-colors font-medium" data-tab="insights">Insights</button>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <button onclick="exportData()" class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 transition-all text-sm">
+                    <i class="fas fa-download"></i> Backup
+                </button>
+                <label class="hidden md:flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 transition-all text-sm cursor-pointer">
+                    <i class="fas fa-upload"></i> Restore
+                    <input type="file" id="import-file" class="hidden" accept=".json" onchange="importData(this)">
+                </label>
+                <div class="glass px-4 py-2 rounded-full text-sm" id="current-time">--:--</div>
+                <div class="w-10 h-10 rounded-full bg-gradient-to-r from-pink-500 to-orange-400 flex items-center justify-center font-bold text-xs" id="user-avatar" title="Click to change name" onclick="resetJimName()" style="cursor:pointer">
+                    ME
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="pt-24 pb-12 px-6 max-w-7xl mx-auto">
+        
+        <div class="mb-8 slide-in">
+            <h1 class="text-5xl md:text-7xl font-bold mb-2 bg-clip-text text-transparent bg-gradient-to-r from-white to-cyan-200" id="main-greeting">
+                Good <span id="greeting">morning</span>
+            </h1>
+            <p class="text-xl text-white/70 flex items-center gap-2">
+                <span class="typing-cursor" id="typing-text">Tell me your plans and I'll organize them...</span>
+            </p>
+        </div>
+
+        <div id="dashboard-view" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- AI Assistant Card -->
+            <div class="glass-card rounded-3xl p-6 md:col-span-2 relative overflow-hidden group">
+                <div class="absolute top-0 right-0 w-64 h-64 bg-cyan-500/20 rounded-full blur-3xl -mr-32 -mt-32 group-hover:bg-cyan-500/30 transition-all"></div>
+                
+                <div class="relative z-10">
+                    <div class="flex items-center justify-between mb-6">
+                        <h3 class="text-2xl font-bold flex items-center gap-2">
+                            <i class="fas fa-robot text-cyan-400"></i>
+                            JIM Intelligence
+                        </h3>
+                        <span class="px-3 py-1 rounded-full bg-green-500/20 text-green-300 text-xs font-bold animate-pulse">SMART MODE</span>
+                    </div>
+                    
+                    <div class="bg-black/20 rounded-2xl p-6 mb-4 min-h-[120px] relative overflow-hidden">
+                        <p id="ai-response" class="text-lg leading-relaxed">Paste a paragraph or list of what you need to do today. I'll extract tasks, detect priorities, and organize everything automatically. Try: "I need to finish the report by 5pm, call mom, and buy groceries"</p>
+                        <div id="ai-thinking" class="absolute inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center hidden">
+                            <div class="flex items-center gap-3">
+                                <i class="fas fa-brain text-cyan-400 text-2xl animate-pulse"></i>
+                                <span class="font-semibold">Analyzing your text...</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex gap-2">
+                        <textarea id="ai-input" placeholder="Dump your thoughts here... (e.g., 'I need to finish the quarterly report by 5pm, it's urgent. Also call mom, buy milk, and maybe work on that side project if I have time')" 
+                            class="flex-1 bg-white/10 border border-white/20 rounded-xl px-4 py-3 focus:outline-none focus:border-cyan-400 transition-colors text-white placeholder-white/50 resize-none h-24"></textarea>
+                        <button onclick="processNaturalLanguage()" class="bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 px-6 py-3 rounded-xl font-semibold transition-all transform hover:scale-105 flex flex-col items-center justify-center gap-1">
+                            <i class="fas fa-magic text-lg"></i>
+                            <span class="text-xs">PARSE</span>
+                        </button>
+                    </div>
+                    
+                    <div class="flex gap-2 mt-4 flex-wrap">
+                        <button onclick="quickCommand('Extract tasks from: Meeting with team at 2pm, finish presentation slides ASAP, walk the dog, urgent email to client')" class="text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 transition-colors">Try Example</button>
+                        <button onclick="quickCommand('High priority: Fix production bug. Low priority: Organize desk. Medium: Team lunch at 12')" class="text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 transition-colors">Priority Detection</button>
+                        <button onclick="quickCommand('Buy milk, eggs, and bread from store. Call dentist to schedule appointment. Work on project for 2 hours.')" class="text-xs px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 transition-colors">Multi-Task</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Extracted Tasks Preview -->
+            <div class="glass-card rounded-3xl p-6 relative overflow-hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="text-xl font-bold flex items-center gap-2">
+                        <i class="fas fa-sparkles text-yellow-400"></i>
+                        Extracted Tasks
+                    </h3>
+                    <span id="extracted-count" class="text-xs bg-white/20 px-2 py-1 rounded-full">0 found</span>
+                </div>
+                
+                <div id="extracted-tasks" class="space-y-2 max-h-[200px] overflow-y-auto mb-4">
+                    <div class="text-white/40 text-sm italic text-center py-8">AI will show detected tasks here...</div>
+                </div>
+                
+                <button onclick="confirmAddTasks()" id="confirm-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-green-500 to-emerald-600 font-semibold opacity-50 cursor-not-allowed" disabled>
+                    <i class="fas fa-plus-circle mr-2"></i>Add to My List
+                </button>
+            </div>
+
+            <!-- Mood Tracker -->
+            <div class="glass-card rounded-3xl p-6 relative overflow-hidden">
+                <div class="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-purple-500/10 to-transparent"></div>
+                
+                <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <i class="fas fa-heart text-pink-400"></i>
+                    How are you feeling?
+                </h3>
+                
+                <div class="flex justify-around items-center py-6">
+                    <button onclick="setMood('terrible')" class="mood-btn text-3xl grayscale hover:grayscale-0" data-mood="terrible">😫</button>
+                    <button onclick="setMood('bad')" class="mood-btn text-3xl grayscale hover:grayscale-0" data-mood="bad">😕</button>
+                    <button onclick="setMood('neutral')" class="mood-btn text-3xl grayscale hover:grayscale-0" data-mood="neutral">😐</button>
+                    <button onclick="setMood('good')" class="mood-btn text-3xl grayscale hover:grayscale-0" data-mood="good">🙂</button>
+                    <button onclick="setMood('great')" class="mood-btn text-3xl grayscale hover:grayscale-0" data-mood="great">🤩</button>
+                </div>
+                
+                <div id="mood-message" class="text-center text-white/80 text-sm mt-2">
+                    "You're doing great! Keep that positive energy flowing."
+                </div>
+                
+                <div class="mt-6 pt-6 border-t border-white/10">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span>Energy Level</span>
+                        <span id="energy-val">85%</span>
+                    </div>
+                    <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+                        <div id="energy-bar" class="h-full bg-gradient-to-r from-green-400 to-cyan-400 rounded-full transition-all duration-500" style="width: 85%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Stats -->
+            <div class="glass-card rounded-3xl p-6">
+                <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                    <i class="fas fa-chart-line text-green-400"></i>
+                    Today's Progress
+                </h3>
+                
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400">
+                                <i class="fas fa-check-circle"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold">Tasks Done</div>
+                                <div class="text-xs text-white/60">Keep it up!</div>
+                            </div>
+                        </div>
+                        <div class="text-2xl font-bold" id="tasks-count">0/5</div>
+                    </div>
+                    
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center text-purple-400">
+                                <i class="fas fa-clock"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold">Focus Time</div>
+                                <div class="text-xs text-white/60">Deep work</div>
+                            </div>
+                        </div>
+                        <div class="text-2xl font-bold" id="focus-time">0h 0m</div>
+                    </div>
+                    
+                    <div class="flex items-center justify-between p-3 rounded-xl bg-white/5">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center text-orange-400">
+                                <i class="fas fa-fire"></i>
+                            </div>
+                            <div>
+                                <div class="font-semibold">Streak</div>
+                                <div class="text-xs text-white/60">Days active</div>
+                            </div>
+                        </div>
+                        <div class="text-2xl font-bold" id="streak-count">0 🔥</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Task List -->
+            <div class="glass-card rounded-3xl p-6 md:col-span-2">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold flex items-center gap-2">
+                        <i class="fas fa-tasks text-yellow-400"></i>
+                        My Tasks
+                    </h3>
+                    <div class="flex gap-2">
+                        <button onclick="addManualTask()" class="text-sm px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 transition-colors">
+                            <i class="fas fa-plus mr-1"></i> Manual
+                        </button>
+                        <button onclick="clearCompleted()" class="text-sm px-4 py-2 rounded-full bg-red-500/20 hover:bg-red-500/30 text-red-300 transition-colors">
+                            <i class="fas fa-trash mr-1"></i> Clear Done
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="task-list" class="space-y-3 max-h-[300px] overflow-y-auto pr-2"></div>
+                
+                <div class="mt-4 pt-4 border-t border-white/10 flex justify-between text-sm text-white/60">
+                    <span id="pending-count">0 pending</span>
+                    <span id="completion-rate">0% done</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Focus Mode View -->
+        <div id="focus-view" class="hidden min-h-[60vh] flex flex-col items-center justify-center">
+            <div class="glass-card rounded-full p-12 relative mb-8 float">
+                <div class="absolute inset-0 rounded-full border-4 border-cyan-400/30 animate-ping"></div>
+                <div class="text-6xl font-bold brand-font" id="timer-display">25:00</div>
+                <div class="absolute -bottom-2 left-1/2 transform -translate-x-1/2 bg-cyan-500 text-xs px-3 py-1 rounded-full">FOCUS</div>
+            </div>
+            
+            <div class="flex gap-4 mb-8">
+                <button onclick="startTimer()" class="glass px-8 py-3 rounded-full hover:bg-white/20 transition-all font-semibold">
+                    <i class="fas fa-play mr-2"></i> Start
+                </button>
+                <button onclick="pauseTimer()" class="glass px-8 py-3 rounded-full hover:bg-white/20 transition-all font-semibold">
+                    <i class="fas fa-pause mr-2"></i> Pause
+                </button>
+                <button onclick="resetTimer()" class="glass px-8 py-3 rounded-full hover:bg-white/20 transition-all font-semibold">
+                    <i class="fas fa-redo mr-2"></i> Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Insights View -->
+        <div id="insights-view" class="hidden">
+            <div class="glass-card rounded-3xl p-8 mb-6">
+                <h3 class="text-2xl font-bold mb-6">Productivity Insights</h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="text-center p-6 rounded-2xl bg-white/5">
+                        <div class="text-4xl font-bold text-cyan-400 mb-2" id="insight-completion">0%</div>
+                        <div class="text-white/60">Completion Rate</div>
+                    </div>
+                    <div class="text-center p-6 rounded-2xl bg-white/5">
+                        <div class="text-4xl font-bold text-purple-400 mb-2" id="insight-focus">0h</div>
+                        <div class="text-white/60">Total Focus</div>
+                    </div>
+                    <div class="text-center p-6 rounded-2xl bg-white/5">
+                        <div class="text-4xl font-bold text-green-400 mb-2" id="insight-streak">0</div>
+                        <div class="text-white/60">Day Streak</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        // ─────────────────────────────────────────────
+        //  NAME + GREETING SYSTEM (IP-keyed localStorage)
+        // ─────────────────────────────────────────────
+        let _jimIpKey = 'jim_name_default';
+
+        function jimGreetingText(name) {
+            const h = new Date().getHours();
+            if (h >= 5  && h < 12) return `Good morning, ${name}`;
+            if (h >= 12 && h < 17) return `Good afternoon, ${name}`;
+            if (h >= 17 && h < 21) return `Good evening, ${name}`;
+            return `Good night, ${name}`;
+        }
+
+        function applyName(name) {
+            // Update the big hero greeting
+            const greetingEl = document.getElementById('main-greeting');
+            if (greetingEl) {
+                const h = new Date().getHours();
+                const timeWord = h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 17 ? 'afternoon' : h >= 17 && h < 21 ? 'evening' : 'night';
+                greetingEl.innerHTML = `Good <span id="greeting">${timeWord}</span>, ${name}`;
+            }
+
+            // Update avatar initials
+            const avatar = document.getElementById('user-avatar');
+            if (avatar) {
+                const initials = name.trim().split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+                avatar.textContent = initials;
+                avatar.title = `${name} — click to change name`;
+            }
+
+            // Refresh every minute so time-of-day updates
+            clearInterval(window._jimGreetTimer);
+            window._jimGreetTimer = setInterval(() => applyName(name), 60_000);
+        }
+
+        function saveName() {
+            const input = document.getElementById('name-input');
+            const name = (input.value || '').trim();
+            if (!name) {
+                input.style.borderColor = '#ef4444';
+                input.focus();
+                setTimeout(() => { input.style.borderColor = ''; }, 800);
+                return;
+            }
+            localStorage.setItem(_jimIpKey, name);
+            hideNameOverlay();
+            applyName(name);
+        }
+
+        function hideNameOverlay() {
+            const ov = document.getElementById('name-overlay');
+            ov.classList.remove('active');
+            setTimeout(() => { ov.style.display = 'none'; }, 400);
+        }
+
+        function resetJimName() {
+            if (confirm('Change your name? This will show the name prompt again.')) {
+                localStorage.removeItem(_jimIpKey);
+                location.reload();
+            }
+        }
+
+        document.getElementById('name-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter') saveName();
+        });
+
+        async function jimInit() {
+            try {
+                const res  = await fetch('https://ipapi.co/json/', { signal: AbortSignal.timeout(4000) });
+                const data = await res.json();
+                if (data && data.ip) _jimIpKey = `jim_name_${data.ip}`;
+            } catch (_) { /* fallback to default key */ }
+
+            const stored = localStorage.getItem(_jimIpKey);
+            if (stored) {
+                applyName(stored);
+            } else {
+                const ov = document.getElementById('name-overlay');
+                ov.style.display = 'flex';
+                requestAnimationFrame(() => ov.classList.add('active'));
+                setTimeout(() => document.getElementById('name-input').focus(), 500);
+            }
+        }
+
+        // ─────────────────────────────────────────────
+        //  CORE APP
+        // ─────────────────────────────────────────────
+        const STORAGE_KEY = 'jim_data_v2';
+        
+        let appData = {
+            tasks: [],
+            focusTime: 0,
+            currentMood: 'good',
+            streak: 0,
+            lastActiveDate: new Date().toDateString(),
+            dailyStats: {},
+            timerState: { timeLeft: 25 * 60, isRunning: false, lastUpdated: Date.now() },
+            extractedBuffer: []
+        };
+        
+        let timerInterval;
+        
+        function parseTasksFromText(text) {
+            const tasks = [];
+            const urgentWords = ['urgent', 'asap', 'immediately', 'deadline', 'critical', 'important', 'must', 'need to', 'have to'];
+            const lowWords = ['maybe', 'if i have time', 'later', 'someday', 'eventually', 'low priority', 'not urgent'];
+            
+            const segments = text.split(/[.!?;,\n]+/).filter(s => s.trim().length > 3);
+            
+            segments.forEach(segment => {
+                const trimmed = segment.trim();
+                if (trimmed.length < 4) return;
+                
+                let priority = 'medium';
+                const lowerSeg = trimmed.toLowerCase();
+                if (urgentWords.some(w => lowerSeg.includes(w))) priority = 'high';
+                else if (lowWords.some(w => lowerSeg.includes(w))) priority = 'low';
+                
+                let cleanText = trimmed
+                    .replace(/^(i need to|i have to|i should|i want to|i must|remind me to|don't forget to|make sure to)\s+/i, '')
+                    .replace(/^(buy|get|pick up|call|email|send|finish|complete|do|work on)\s+/i, m => m.charAt(0).toUpperCase() + m.slice(1))
+                    .replace(/\b(by|at|before|after)\s+(tomorrow|today|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday|5pm|6pm|morning|evening|noon|\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\b/gi, '')
+                    .replace(/\s+/g, ' ').trim();
+                
+                cleanText = cleanText.charAt(0).toUpperCase() + cleanText.slice(1);
+                
+                if (cleanText.length > 3 && !tasks.find(t => t.text.toLowerCase() === cleanText.toLowerCase())) {
+                    tasks.push({ text: cleanText, priority, original: trimmed });
+                }
+            });
+            
+            const bulletMatches = text.match(/[•\-*]\s*([^\n•\-*]+)/g);
+            if (bulletMatches) {
+                bulletMatches.forEach(bullet => {
+                    const clean = bullet.replace(/^[•\-*]\s*/, '').trim();
+                    if (clean.length > 3 && !tasks.find(t => t.text.toLowerCase() === clean.toLowerCase())) {
+                        let priority = 'medium';
+                        const low = clean.toLowerCase();
+                        if (urgentWords.some(w => low.includes(w))) priority = 'high';
+                        else if (lowWords.some(w => low.includes(w))) priority = 'low';
+                        tasks.push({ text: clean.charAt(0).toUpperCase() + clean.slice(1), priority, original: bullet });
+                    }
+                });
+            }
+            return tasks;
+        }
+        
+        function processNaturalLanguage() {
+            const input = document.getElementById('ai-input');
+            const text = input.value.trim();
+            if (!text) return;
+            document.getElementById('ai-thinking').classList.remove('hidden');
+            setTimeout(() => {
+                const extracted = parseTasksFromText(text);
+                appData.extractedBuffer = extracted;
+                document.getElementById('ai-thinking').classList.add('hidden');
+                if (extracted.length === 0) {
+                    document.getElementById('ai-response').textContent = "I couldn't find any specific tasks in that text. Try being more specific like 'I need to call mom at 5pm' or use a list format.";
+                    return;
+                }
+                renderExtractedTasks(extracted);
+                document.getElementById('ai-response').innerHTML = 
+                    `Found <strong>${extracted.length} tasks</strong> in your message. ` +
+                    `I detected ${extracted.filter(t => t.priority === 'high').length} high priority items. ` +
+                    `Review them on the right and click "Add to My List" when ready.`;
+                const btn = document.getElementById('confirm-btn');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                btn.classList.add('hover:scale-105', 'transform');
+            }, 800);
+        }
+        
+        function renderExtractedTasks(tasks) {
+            const container = document.getElementById('extracted-tasks');
+            document.getElementById('extracted-count').textContent = `${tasks.length} found`;
+            if (tasks.length === 0) {
+                container.innerHTML = '<div class="text-white/40 text-sm italic text-center py-8">No tasks detected...</div>';
+                return;
+            }
+            container.innerHTML = tasks.map((task, idx) => `
+                <div class="extracted-task flex items-center gap-3 p-3 rounded-lg bg-white/10 priority-${task.priority}">
+                    <div class="w-2 h-2 rounded-full ${task.priority === 'high' ? 'bg-red-400' : task.priority === 'medium' ? 'bg-yellow-400' : 'bg-green-400'}"></div>
+                    <span class="flex-1 text-sm">${task.text}</span>
+                    <span class="text-xs px-2 py-1 rounded bg-white/10 uppercase">${task.priority}</span>
+                    <button onclick="removeExtracted(${idx})" class="text-white/30 hover:text-red-400"><i class="fas fa-times"></i></button>
+                </div>
+            `).join('');
+        }
+        
+        function removeExtracted(index) {
+            appData.extractedBuffer.splice(index, 1);
+            renderExtractedTasks(appData.extractedBuffer);
+            if (appData.extractedBuffer.length === 0) {
+                document.getElementById('confirm-btn').disabled = true;
+                document.getElementById('confirm-btn').classList.add('opacity-50', 'cursor-not-allowed');
+            }
+        }
+        
+        function confirmAddTasks() {
+            if (appData.extractedBuffer.length === 0) return;
+            let added = 0;
+            appData.extractedBuffer.forEach(task => {
+                if (!appData.tasks.find(t => t.text.toLowerCase() === task.text.toLowerCase())) {
+                    appData.tasks.push({ id: Date.now() + Math.random(), text: task.text, completed: false, priority: task.priority, createdAt: Date.now() });
+                    added++;
+                }
+            });
+            saveData();
+            renderTasks();
+            appData.extractedBuffer = [];
+            renderExtractedTasks([]);
+            document.getElementById('ai-input').value = '';
+            const btn = document.getElementById('confirm-btn');
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            btn.classList.remove('hover:scale-105', 'transform');
+            showNotification(`Added ${added} new tasks! 🎯`);
+            document.getElementById('ai-response').textContent = "Tasks added successfully! Need to parse more? Just paste another message.";
+        }
+        
+        function quickCommand(text) {
+            document.getElementById('ai-input').value = text;
+            processNaturalLanguage();
+        }
+        
+        function loadData() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appData = { ...appData, ...parsed };
+                    const today = new Date().toDateString();
+                    if (appData.lastActiveDate !== today) {
+                        const lastDate = new Date(appData.lastActiveDate);
+                        const diffDays = Math.floor((new Date() - lastDate) / (1000 * 60 * 60 * 24));
+                        if (diffDays === 1) { appData.streak += 1; showNotification(`🔥 Streak continued! ${appData.streak} days!`); }
+                        else if (diffDays > 1) { appData.streak = 1; showNotification("New day! Streak reset."); }
+                        appData.lastActiveDate = today;
+                        saveData();
+                    }
+                } catch (e) { console.error('Error loading:', e); }
+            }
+            renderTasks();
+            updateStats();
+            setMood(appData.currentMood, false);
+            if (appData.timerState.isRunning) {
+                const elapsed = Math.floor((Date.now() - appData.timerState.lastUpdated) / 1000);
+                appData.timerState.timeLeft = Math.max(0, appData.timerState.timeLeft - elapsed);
+                if (appData.timerState.timeLeft > 0) startTimer(true);
+                else completeFocusSession();
+            }
+            updateTimerDisplay();
+        }
+        
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
+            showSaveIndicator();
+        }
+        
+        function showSaveIndicator() {
+            const ind = document.getElementById('save-indicator');
+            ind.classList.add('show');
+            setTimeout(() => ind.classList.remove('show'), 2000);
+        }
+        
+        function exportData() {
+            const dataStr = JSON.stringify(appData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `jim-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            showNotification("Data exported!");
+        }
+        
+        function importData(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (confirm("Replace all data?")) { appData = { ...appData, ...imported }; saveData(); location.reload(); }
+                } catch (err) { alert("Invalid file"); }
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+        
+        function renderTasks() {
+            const list = document.getElementById('task-list');
+            const sorted = [...appData.tasks].sort((a, b) => {
+                if (a.completed !== b.completed) return a.completed ? 1 : -1;
+                const order = { high: 0, medium: 1, low: 2 };
+                return order[a.priority] - order[b.priority];
+            });
+            list.innerHTML = sorted.map(task => `
+                <div class="task-item flex items-center gap-3 p-4 rounded-xl bg-white/5 hover:bg-white/10 cursor-pointer ${task.completed ? 'completed' : ''} priority-${task.priority}">
+                    <button onclick="toggleTask(${task.id})" class="w-6 h-6 rounded-full border-2 ${task.completed ? 'bg-green-400 border-green-400' : 'border-white/30'} flex items-center justify-center transition-all">
+                        ${task.completed ? '<i class="fas fa-check text-xs text-black"></i>' : ''}
+                    </button>
+                    <span class="flex-1 ${task.completed ? 'line-through opacity-50' : ''}">${task.text}</span>
+                    <span class="text-xs px-2 py-1 rounded-full ${getPriorityColor(task.priority)}">${task.priority}</span>
+                    <button onclick="deleteTask(${task.id})" class="text-white/30 hover:text-red-400 transition-colors"><i class="fas fa-trash"></i></button>
+                </div>
+            `).join('');
+            updateStats();
+        }
+        
+        function getPriorityColor(p) {
+            return p === 'high' ? 'bg-red-500/20 text-red-300' : p === 'medium' ? 'bg-yellow-500/20 text-yellow-300' : 'bg-green-500/20 text-green-300';
+        }
+        
+        function toggleTask(id) {
+            const task = appData.tasks.find(t => t.id === id);
+            if (task) { task.completed = !task.completed; if (task.completed) recordTaskCompletion(); saveData(); renderTasks(); }
+        }
+        
+        function deleteTask(id) {
+            appData.tasks = appData.tasks.filter(t => t.id !== id);
+            saveData(); renderTasks();
+        }
+        
+        function addManualTask() {
+            const text = prompt("Task name:");
+            if (text?.trim()) {
+                appData.tasks.push({ id: Date.now(), text: text.trim(), completed: false, priority: "medium", createdAt: Date.now() });
+                saveData(); renderTasks();
+            }
+        }
+        
+        function clearCompleted() {
+            appData.tasks = appData.tasks.filter(t => !t.completed);
+            saveData(); renderTasks();
+        }
+        
+        function recordTaskCompletion() {
+            const today = new Date().toISOString().split('T')[0];
+            if (!appData.dailyStats[today]) appData.dailyStats[today] = { tasksCompleted: 0, focusMinutes: 0 };
+            appData.dailyStats[today].tasksCompleted += 1;
+        }
+        
+        function updateStats() {
+            const completed = appData.tasks.filter(t => t.completed).length;
+            const total = appData.tasks.length;
+            const pending = total - completed;
+            const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
+            document.getElementById('tasks-count').textContent = `${completed}/${total}`;
+            document.getElementById('pending-count').textContent = `${pending} pending`;
+            document.getElementById('completion-rate').textContent = `${rate}% done`;
+            const hours = Math.floor(appData.focusTime / 60);
+            const mins = appData.focusTime % 60;
+            document.getElementById('focus-time').textContent = `${hours}h ${mins}m`;
+            document.getElementById('streak-count').textContent = `${appData.streak} 🔥`;
+        }
+        
+        function setMood(mood, save = true) {
+            appData.currentMood = mood;
+            document.querySelectorAll('.mood-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mood === mood);
+                btn.classList.toggle('grayscale', btn.dataset.mood !== mood);
+            });
+            const msgs = { terrible: "Tough day? Progress, not perfection.", bad: "It's okay to have off days.", neutral: "Steady as she goes.", good: "You're doing great! Keep it up.", great: "Amazing energy! Let's crush it!" };
+            document.getElementById('mood-message').textContent = msgs[mood];
+            const energy = { terrible: 20, bad: 40, neutral: 60, good: 80, great: 95 };
+            document.getElementById('energy-bar').style.width = energy[mood] + '%';
+            document.getElementById('energy-val').textContent = energy[mood] + '%';
+            if (save) saveData();
+        }
+        
+        function startTimer(restored = false) {
+            if (timerInterval && !restored) return;
+            appData.timerState.isRunning = true;
+            if (!restored) saveData();
+            timerInterval = setInterval(() => {
+                if (appData.timerState.timeLeft > 0) {
+                    appData.timerState.timeLeft--;
+                    updateTimerDisplay();
+                    if (appData.timerState.timeLeft % 10 === 0) { appData.timerState.lastUpdated = Date.now(); saveData(); }
+                } else { completeFocusSession(); }
+            }, 1000);
+        }
+        
+        function completeFocusSession() {
+            pauseTimer();
+            appData.timerState.timeLeft = 25 * 60;
+            appData.focusTime += 25;
+            const today = new Date().toISOString().split('T')[0];
+            if (!appData.dailyStats[today]) appData.dailyStats[today] = { tasksCompleted: 0, focusMinutes: 0 };
+            appData.dailyStats[today].focusMinutes += 25;
+            saveData(); updateStats();
+            showNotification("Focus complete! +25 min 🎉");
+            updateTimerDisplay();
+        }
+        
+        function pauseTimer() {
+            appData.timerState.isRunning = false;
+            clearInterval(timerInterval);
+            timerInterval = null;
+            saveData();
+        }
+        
+        function resetTimer() {
+            pauseTimer();
+            appData.timerState.timeLeft = 25 * 60;
+            saveData(); updateTimerDisplay();
+        }
+        
+        function updateTimerDisplay() {
+            const m = Math.floor(appData.timerState.timeLeft / 60);
+            const s = appData.timerState.timeLeft % 60;
+            document.getElementById('timer-display').textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+        
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('text-cyan-300', btn.dataset.tab === tab));
+            ['dashboard-view', 'focus-view', 'insights-view'].forEach(id => document.getElementById(id).classList.add('hidden'));
+            if (tab === 'dashboard') document.getElementById('dashboard-view').classList.remove('hidden');
+            else if (tab === 'focus') document.getElementById('focus-view').classList.remove('hidden');
+            else if (tab === 'insights') { document.getElementById('insights-view').classList.remove('hidden'); updateInsights(); }
+            else if (tab === 'tasks') { document.getElementById('dashboard-view').classList.remove('hidden'); document.getElementById('task-list').scrollIntoView({ behavior: 'smooth' }); }
+        }
+        
+        function updateInsights() {
+            const total = appData.tasks.length;
+            const done = appData.tasks.filter(t => t.completed).length;
+            const rate = total > 0 ? Math.round((done / total) * 100) : 0;
+            document.getElementById('insight-completion').textContent = rate + '%';
+            document.getElementById('insight-focus').textContent = (appData.focusTime / 60).toFixed(1) + 'h';
+            document.getElementById('insight-streak').textContent = appData.streak;
+        }
+        
+        function showNotification(msg) {
+            const notif = document.createElement('div');
+            notif.className = 'fixed bottom-6 right-6 glass px-6 py-4 rounded-2xl shadow-2xl z-50 transform translate-y-20 transition-all duration-300';
+            notif.innerHTML = `<div class="flex items-center gap-3"><i class="fas fa-bell text-yellow-400"></i><span>${msg}</span></div>`;
+            document.body.appendChild(notif);
+            setTimeout(() => notif.classList.remove('translate-y-20'), 100);
+            setTimeout(() => { notif.classList.add('translate-y-20'); setTimeout(() => notif.remove(), 300); }, 3000);
+        }
+        
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('current-time').textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+        
+        function typeWriter(text) {
+            const el = document.getElementById('typing-text');
+            el.textContent = '';
+            let i = 0;
+            const interval = setInterval(() => {
+                if (i < text.length) { el.textContent += text.charAt(i); i++; }
+                else clearInterval(interval);
+            }, 50);
+        }
+        
+        document.getElementById('ai-input')?.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && e.metaKey) processNaturalLanguage();
+        });
+
+        // ── Boot ──
+        document.addEventListener('DOMContentLoaded', () => {
+            loadData();
+            updateTime();
+            setInterval(updateTime, 1000);
+            jimInit(); // name prompt + greeting (replaces old setGreeting)
+
+            const phrases = ["Paste your plans and I'll organize them...", "Try: 'Meeting at 2, urgent report due, call mom'", "I detect priorities automatically!"];
+            let i = 0;
+            setInterval(() => { i = (i + 1) % phrases.length; typeWriter(phrases[i]); }, 4000);
+        });
+    </script>
+</body>
+</html>
